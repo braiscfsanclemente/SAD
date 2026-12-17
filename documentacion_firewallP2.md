@@ -1,0 +1,24 @@
+- `:INPUT ACCEPT` / `:FORWARD ACCEPT` / `:OUTPUT ACCEPT`: políticas por defecto permisivas (controladas al final por reglas de bloqueo).
+- `:SSH -`: crea una cadena personalizada llamada ssh.
+- `-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT`: permite tráfico entrante de conexiones ya iniciadas o relacionadas.
+- `-A INPUT -i lo -m conntrack --ctstate NEW -j ACCEPT`: permite nuevas conexiones entrantes internas (loopback).
+- `-A INPUT -p tcp -m tcp --dport 22 -m conntrack --ctstate NEW -j SSH`: manda los nuevos intentos de conexión ssh (puerto 22 tcp) a la cadena `SSH`.
+- `-A INPUT -p tcp -m multiport --dports 80,443 -m iprange --src-range 192.168.4.1-192.168.4.40 -m conntrack --ctstate NEW -j ACCEPT`: permite tráfico web (puertos 80 y 443 tcp) solo desde el rango de ips `192.168.4.1` a `192.168.4.40`.
+- `-A INPUT -p tcp -m multiport --dports 25,143 -m iprange --src-range 192.168.4.1-192.168.4.10 -m conntrack --ctstate NEW -j ACCEPT`: permite tráfico de correo (puertos 25 y 143 tcp) solo desde el rango de ips `192.168.4.1` a `192.168.4.10`.
+- `-A INPUT -d 255.255.255.255/32 -j DROP`: descarta tráfico de broadcast limitado sin responder.
+- `-A INPUT -d 192.168.4.255/32 -j DROP`: descarta tráfico de broadcast de la subred local sin responder.
+- `-A INPUT -d 224.0.0.0/4 -j DROP`: descarta tráfico multicast sin responder.
+- `-A INPUT -j NFLOG --nflog-prefix "brais: CleanUp INPUT "`: registra cualquier otro paquete entrante no coincidente.
+- `-A INPUT -j REJECT --reject-with icmp-port-unreachable`: rechaza cualquier otro paquete entrante avisando de que el puerto no es accesible.
+- `-A FORWARD -j NFLOG --nflog-prefix "brais: CleanUp FORWARD "`: registra todo el tráfico que intente ser reenviado por el servidor.
+- `-A FORWARD -j REJECT --reject-with icmp-port-unreachable`: rechaza todo el tráfico reenviado avisando de que el puerto no es accesible.
+- `-A OUTPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT`: permite tráfico saliente de conexiones ya iniciadas o relacionadas.
+- `-A OUTPUT -o lo -m conntrack --ctstate NEW -j ACCEPT`: permite nuevas conexiones salientes internas (loopback).
+- `-A OUTPUT -d 8.8.8.8/32 -p udp -m udp --dport 53 -m conntrack --ctstate NEW -j ACCEPT`: permite consultas dns (puerto 53 udp) solo hacia la ip `8.8.8.8`.
+- `-A OUTPUT -p tcp -m tcp --dport 80 -m conntrack --ctstate NEW -j ACCEPT`: permite nuevas conexiones salientes http (puerto 80 tcp) hacia cualquier destino.
+- `-A OUTPUT -j NFLOG --nflog-prefix "brais: CleanUp OUTPUT "`: registra cualquier otro paquete saliente no coincidente.
+- `-A OUTPUT -j REJECT --reject-with icmp-port-unreachable`: rechaza cualquier otro paquete saliente avisando de que el puerto no es accesible.
+- `-A SSH -m iprange --src-range 192.168.4.1-192.168.4.10 -j ACCEPT`: permite el acceso en la cadena ssh solo desde el rango `192.168.4.1` a `192.168.4.10`.
+- `-A SSH -j NFLOG --nflog-prefix "brais: ssh "`: registra los intentos de ssh desde fuera de ese rango.
+- `-A SSH -j DROP`: descarta esos intentos de ssh sin responder.
+- `*nat` (`PREROUTING`, `INPUT`, `OUTPUT`, `POSTROUTING` en `ACCEPT`): no hay reglas de nat ni redirecciones configuradas.
